@@ -1,0 +1,89 @@
+// Hospital OPD System - ERD v2  (paste into https://dbdiagram.io)
+
+Table department {
+  dept_id int [pk]
+  dept_name varchar [unique, not null]
+}
+
+Table patient {
+  mr_no int [pk]
+  full_name varchar [not null]
+  age int
+  marital_status varchar
+  guardian varchar
+  phone varchar
+  is_dummy boolean
+  created_at timestamp
+}
+
+Table doctor {
+  doc_id int [pk]
+  full_name varchar [not null]
+  qualification varchar
+  exp_years int
+  consultation_fee numeric [not null]
+  status varchar
+  dept_id int [ref: > department.dept_id, not null]
+  username varchar [unique, not null]
+  password_hash text [not null]
+}
+
+Table staff {
+  staff_id int [pk]
+  full_name varchar [not null]
+  role varchar [note: 'receptionist | admin']
+  shift varchar
+  username varchar [unique, not null]
+  password_hash text [not null]
+  status varchar
+}
+
+Table schedule {
+  schedule_id int [pk]
+  doc_id int [ref: > doctor.doc_id, not null]
+  session_date date
+  shift varchar
+  start_time time
+  end_time time
+  max_patient int
+  indexes { (doc_id, session_date, shift) [unique] }
+}
+
+Table appointment {
+  appointment_id int [pk]
+  schedule_id int [ref: > schedule.schedule_id, not null]
+  mr_no int [ref: > patient.mr_no, not null]
+  staff_id int [ref: > staff.staff_id, not null]
+  slot_no int
+  booking_type varchar
+  is_dummy_slot boolean
+  status varchar [note: 'booked | confirmed | completed | cancelled']
+  override_reason text
+  created_at timestamp
+}
+
+Table visit {
+  visit_id int [pk]
+  appt_id int [ref: - appointment.appointment_id, unique, not null]
+  visit_date date
+  visit_type varchar
+  diagnosis text
+  prescription_text text
+  report_notes text
+  follow_up_by date
+  updated_at timestamp
+  updated_by int [ref: > doctor.doc_id]
+  edit_count int
+}
+
+Table payment {
+  payment_id int [pk]
+  appt_id int [ref: - appointment.appointment_id, unique, not null]
+  staff_id int [ref: > staff.staff_id, not null]
+  amount numeric
+  payer_type varchar
+  status varchar [note: 'paid | reversed']
+  paid_at timestamp
+  reversed_by int [ref: > staff.staff_id]
+  reversed_at timestamp
+}

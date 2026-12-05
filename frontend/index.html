@@ -27,7 +27,7 @@
       <label for="l_pass">Password</label>
       <input id="l_pass" type="password" placeholder="Enter password" required autocomplete="current-password">
     </div>
-    <button type="submit" id="loginBtn" class="btn-full">Sign In</button>
+    <button type="submit" id="loginBtn" class="btn-full">Login</button>
     <div id="loginError" class="error-text" role="alert"></div>
   </form>
 </div>
@@ -54,6 +54,7 @@
       <button data-page="book"         data-roles="receptionist admin">Book Appointment</button>
       <button data-page="appointments" data-roles="receptionist admin">Appointments &amp; Payment</button>
       <button data-page="visits"       data-roles="doctor admin">Visits</button>
+      <button data-page="reschedule"   data-roles="receptionist admin">Reschedule <span id="holdCount" class="nav-count hidden"></span></button>
       <button data-page="payments"     data-roles="receptionist admin">Payments</button>
       <button data-page="schedules"    data-roles="admin">Schedules</button>
       <button data-page="doctors"      data-roles="admin">Doctors &amp; Departments</button>
@@ -136,6 +137,7 @@
           </select>
           <input id="p_guardian" placeholder="Guardian (for children)">
           <input id="p_phone" placeholder="Phone">
+          <label class="check"><input type="checkbox" id="p_dummy"> Dummy patient (reserve emergency slots)</label>
           <div class="form-actions">
             <button type="submit" id="p_submit">Register Patient</button>
             <button type="button" id="p_cancel" class="secondary hidden">Cancel edit</button>
@@ -150,16 +152,39 @@
         <div class="page-head">
           <h2>Book Appointment</h2>
         </div>
-        <form id="bookForm" class="box form-grid">
-          <select id="b_patient" required></select>
-          <select id="b_schedule" required></select>
-          <select id="b_type"><option>walk-in</option><option>phone</option></select>
-          <input id="b_override" placeholder="Override reason (only if session is full)">
-          <div class="form-actions">
-            <button type="submit">Book</button>
+        <form id="bookForm" class="box column">
+          <div class="pick-grid">
+            <div class="pick">
+              <label for="b_patient_search">Patient</label>
+              <input id="b_patient_search" placeholder="🔍 Search patient (name, MR no, phone)">
+              <select id="b_patient" required></select>
+              <div id="b_followup" class="followup-box hidden"></div>
+            </div>
+            <div class="pick">
+              <label>Doctor</label>
+              <div class="two-col">
+                <select id="b_dept"></select>
+                <input id="b_doc_search" placeholder="🔍 Search doctor">
+              </div>
+              <select id="b_doctor"></select>
+              <div id="b_pattern" class="pattern hidden"></div>
+            </div>
+          </div>
+          <div class="pick">
+            <label>Choose a session <small id="b_range_note"></small></label>
+            <input type="hidden" id="b_schedule">
+            <div id="b_cards" class="cards-grid"><p class="hint">Select a doctor to see available dates.</p></div>
+            <button type="button" id="b_more" class="secondary small hidden">Show more dates</button>
+          </div>
+          <div class="form-grid">
+            <select id="b_type"><option>walk-in</option><option>phone</option></select>
+            <input id="b_override" placeholder="Override reason (only if session is full)">
+            <div class="form-actions">
+              <button type="submit">Book</button>
+            </div>
           </div>
         </form>
-        <p class="hint">After booking, print the receipt, take the fee, then press <b>Confirm Payment</b> in "Appointments &amp; Payment".</p>
+        <p class="hint">To <b>reserve an emergency slot</b>, choose a patient marked <b>[DUMMY]</b>. When an emergency patient arrives, use <b>Assign Patient</b> on that slot in "Appointments &amp; Payment".<br><b>Follow-up:</b> if the patient has a follow-up date from a doctor, a green box appears. Book with the <b>same doctor</b> on or before that date (sessions marked ⭐ FREE) and the fee is <b>Rs 0</b> automatically.<br>After booking a real patient, print the receipt, take the fee, then press <b>Confirm Payment</b> in "Appointments &amp; Payment".</p>
       </section>
 
       <!-- ===== APPOINTMENTS & PAYMENT ===== -->
@@ -204,6 +229,31 @@
         <div class="page-head">
           <h2>Doctor Schedules</h2>
         </div>
+
+        <h3>Generate weekly schedule</h3>
+        <form id="genForm" class="box column">
+          <div class="form-grid">
+            <select id="g_doctor" required></select>
+            <select id="g_shift"><option>morning</option><option>evening</option></select>
+            <label>Start <input id="g_start" type="time" value="09:00" required></label>
+            <label>End <input id="g_end" type="time" value="12:00" required></label>
+            <input id="g_max" type="number" min="1" placeholder="Max patients" required>
+          </div>
+          <div class="days" id="g_days">
+            <label><input type="checkbox" value="1"> Mon</label><label><input type="checkbox" value="2"> Tue</label>
+            <label><input type="checkbox" value="3"> Wed</label><label><input type="checkbox" value="4"> Thu</label>
+            <label><input type="checkbox" value="5"> Fri</label><label><input type="checkbox" value="6"> Sat</label>
+            <label><input type="checkbox" value="7"> Sun</label>
+          </div>
+          <div class="form-grid">
+            <label>From <input id="g_from" type="date" required></label>
+            <label>To <input id="g_to" type="date" required></label>
+            <div class="form-actions"><button type="submit">Generate Sessions</button></div>
+          </div>
+          <small class="hint">Creates a session on every chosen weekday in the date range. Existing sessions are skipped. Max 3 months at a time.</small>
+        </form>
+
+        <h3>Add a single session</h3>
         <form id="schedForm" class="box form-grid">
           <select id="s_doctor" required></select>
           <input id="s_date" type="date" required>
@@ -215,7 +265,25 @@
             <button type="submit">Add Schedule</button>
           </div>
         </form>
+        <h3>Sessions</h3>
+        <div class="box form-grid">
+          <select id="sf_doctor"><option value="">All doctors</option></select>
+          <select id="sf_when"><option value="upcoming">Upcoming</option><option value="past">Past</option><option value="cancelled">Cancelled</option></select>
+        </div>
         <div class="table-wrap"><table id="tblSchedules"></table></div>
+      </section>
+
+      <!-- ===== RESCHEDULE (call list after a doctor cancels) ===== -->
+      <section id="reschedule" class="page">
+        <div class="page-head">
+          <h2>Reschedule &amp; Call List</h2>
+        </div>
+        <p class="hint">When the admin cancels a doctor's session, patients are moved automatically to the doctor's next session with space.
+          <b>Call these patients</b> to tell them the new date. Patients who could not be placed are under <b>Needs reschedule</b>.</p>
+        <h3>⚠️ Needs reschedule</h3>
+        <div class="table-wrap"><table id="tblOnHold"></table></div>
+        <h3>📞 Moved patients – call to inform</h3>
+        <div class="table-wrap"><table id="tblMoved"></table></div>
       </section>
 
       <!-- ===== ADMIN: DOCTORS & DEPARTMENTS ===== -->
@@ -248,14 +316,15 @@
       <!-- ===== ADMIN: STAFF ===== -->
       <section id="staff" class="page">
         <div class="page-head">
-          <h2>Staff Accounts</h2>
+          <h2>Staff Accounts (Admin Only)</h2>
         </div>
+        <p class="hint">Only the single Admin can create staff accounts. Only one Admin account can exist in the system.</p>
         <form id="staffForm" class="box form-grid">
           <input id="st_name" placeholder="Full name" required>
-          <select id="st_role"><option>receptionist</option><option>admin</option></select>
+          <select id="st_role"><option value="receptionist">receptionist</option></select>
           <select id="st_shift"><option>morning</option><option>evening</option></select>
           <input id="st_user" placeholder="Username" required>
-          <input id="st_pass" type="password" placeholder="Password (min 6)" required>
+          <input id="st_pass" type="password" minlength="6" placeholder="Password (min 6)" required>
           <div class="form-actions">
             <button type="submit">Create Staff</button>
           </div>
@@ -263,6 +332,14 @@
         <div class="table-wrap"><table id="tblStaff"></table></div>
       </section>
     </main>
+  </div>
+</div>
+
+<!-- ======================= POPUP WINDOW (modal) ======================= -->
+<div id="modal" class="modal hidden">
+  <div class="modal-box">
+    <button class="modal-close" type="button" onclick="closeModal()">✕</button>
+    <div id="modalBody"></div>
   </div>
 </div>
 
