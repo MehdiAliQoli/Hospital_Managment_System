@@ -1,0 +1,274 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Hospital OPD System</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<!-- ======================= LOGIN SCREEN ======================= -->
+<div id="loginScreen" class="login-wrap">
+  <form id="loginForm" class="login-box">
+    <div class="login-brand">
+      <div class="brand-icon" aria-hidden="true">🏥</div>
+      <div>
+        <h1>Hospital OPD</h1>
+        <p>Outpatient Management System</p>
+      </div>
+    </div>
+    <p class="login-subtitle">Sign in as Doctor, Receptionist, or Admin</p>
+    <div class="field">
+      <label for="l_user">Username</label>
+      <input id="l_user" placeholder="Enter username" required autocomplete="username">
+    </div>
+    <div class="field">
+      <label for="l_pass">Password</label>
+      <input id="l_pass" type="password" placeholder="Enter password" required autocomplete="current-password">
+    </div>
+    <button type="submit" id="loginBtn" class="btn-full">Sign In</button>
+    <div id="loginError" class="error-text" role="alert"></div>
+  </form>
+</div>
+
+<!-- ======================= MAIN APP ======================= -->
+<div id="appScreen" class="app-shell hidden">
+  <div id="navBackdrop" class="nav-backdrop hidden"></div>
+
+  <aside id="sidebar" class="sidebar">
+    <div class="sidebar-brand">
+      <span class="brand-icon" aria-hidden="true">🏥</span>
+      <div>
+        <strong>Hospital OPD</strong>
+        <small>Management Portal</small>
+      </div>
+      <button id="navClose" type="button" class="icon-btn mobile-only" aria-label="Close menu">&times;</button>
+    </div>
+
+    <!-- data-roles = which roles see this tab -->
+    <nav id="nav" class="sidebar-nav">
+      <button data-page="dashboard"    data-roles="admin">Dashboard</button>
+      <button data-page="myAppts"      data-roles="doctor">My Appointments</button>
+      <button data-page="patients"     data-roles="receptionist admin">Patients</button>
+      <button data-page="book"         data-roles="receptionist admin">Book Appointment</button>
+      <button data-page="appointments" data-roles="receptionist admin">Appointments &amp; Payment</button>
+      <button data-page="visits"       data-roles="doctor admin">Visits</button>
+      <button data-page="payments"     data-roles="receptionist admin">Payments</button>
+      <button data-page="schedules"    data-roles="admin">Schedules</button>
+      <button data-page="doctors"      data-roles="admin">Doctors &amp; Departments</button>
+      <button data-page="staff"        data-roles="admin">Staff</button>
+    </nav>
+  </aside>
+
+  <div class="workspace">
+    <header class="topbar">
+      <div class="topbar-left">
+        <button id="menuToggle" type="button" class="icon-btn mobile-only" aria-label="Open menu">&#9776;</button>
+        <h2 id="pageTitle" class="topbar-title">Hospital OPD System</h2>
+      </div>
+      <div class="header-right">
+        <span id="whoAmI" class="user-pill"></span>
+        <button id="logoutBtn" type="button" class="secondary">Logout</button>
+      </div>
+    </header>
+
+    <main>
+      <div id="message"></div>
+
+      <!-- ===== ADMIN: DASHBOARD ===== -->
+      <section id="dashboard" class="page">
+        <div class="page-head">
+          <h2>Today's Overview</h2>
+        </div>
+        <div class="cards">
+          <div class="card"><span id="statPatients">0</span>Total patients</div>
+          <div class="card"><span id="statToday">0</span>Appointments today</div>
+          <div class="card"><span id="statUnpaid">0</span>Unpaid today</div>
+          <div class="card"><span id="statRevenue">0</span>Revenue today (Rs)</div>
+        </div>
+        <h3>Today's sessions</h3>
+        <div class="table-wrap"><table id="tblTodaySessions"></table></div>
+      </section>
+
+      <!-- ===== DOCTOR: MY APPOINTMENTS ===== -->
+      <section id="myAppts" class="page">
+        <div class="page-head">
+          <h2>My Appointments</h2>
+        </div>
+        <div class="box filter-bar">
+          <label>Date <input type="date" id="da_date"></label>
+          <button type="button" id="da_all" class="secondary">Show all dates</button>
+        </div>
+        <div class="table-wrap"><table id="tblMyAppts"></table></div>
+
+        <!-- opens when the doctor clicks "Open" on a paid appointment -->
+        <div id="visitPanel" class="box column hidden">
+          <h3 id="vp_title"></h3>
+          <div id="vp_history"></div>
+          <form id="visitForm" class="box inner form-grid">
+            <input type="hidden" id="v_appt">
+            <select id="v_type"><option value="new">New</option><option value="follow-up">Follow-up</option></select>
+            <input id="v_diag" placeholder="Diagnosis" required>
+            <textarea id="v_presc" placeholder="Prescription"></textarea>
+            <textarea id="v_notes" placeholder="Report notes"></textarea>
+            <label>Follow up by <input id="v_follow" type="date"></label>
+            <div class="form-actions">
+              <button type="submit">Save Visit</button>
+              <button type="button" id="vp_close" class="secondary">Close</button>
+            </div>
+          </form>
+        </div>
+      </section>
+
+      <!-- ===== PATIENTS ===== -->
+      <section id="patients" class="page">
+        <div class="page-head">
+          <h2>Patients</h2>
+        </div>
+        <form id="patientForm" class="box form-grid">
+          <input type="hidden" id="p_mr_no">
+          <input id="p_name" placeholder="Full name" required>
+          <input id="p_age" type="number" min="0" max="130" placeholder="Age">
+          <select id="p_marital">
+            <option value="">Marital status</option>
+            <option>single</option><option>married</option><option>widowed</option><option>divorced</option>
+          </select>
+          <input id="p_guardian" placeholder="Guardian (for children)">
+          <input id="p_phone" placeholder="Phone">
+          <div class="form-actions">
+            <button type="submit" id="p_submit">Register Patient</button>
+            <button type="button" id="p_cancel" class="secondary hidden">Cancel edit</button>
+          </div>
+        </form>
+        <input id="p_search" class="search" placeholder="Search by name, phone or MR no...">
+        <div class="table-wrap"><table id="tblPatients"></table></div>
+      </section>
+
+      <!-- ===== BOOK APPOINTMENT ===== -->
+      <section id="book" class="page">
+        <div class="page-head">
+          <h2>Book Appointment</h2>
+        </div>
+        <form id="bookForm" class="box form-grid">
+          <select id="b_patient" required></select>
+          <select id="b_schedule" required></select>
+          <select id="b_type"><option>walk-in</option><option>phone</option></select>
+          <input id="b_override" placeholder="Override reason (only if session is full)">
+          <div class="form-actions">
+            <button type="submit">Book</button>
+          </div>
+        </form>
+        <p class="hint">After booking, print the receipt, take the fee, then press <b>Confirm Payment</b> in "Appointments &amp; Payment".</p>
+      </section>
+
+      <!-- ===== APPOINTMENTS & PAYMENT ===== -->
+      <section id="appointments" class="page">
+        <div class="page-head">
+          <h2>Appointments &amp; Payment</h2>
+        </div>
+        <div class="box filter-bar">
+          <label>Date <input type="date" id="a_date"></label>
+          <select id="a_filter">
+            <option value="">All statuses</option>
+            <option value="booked">Booked (unpaid)</option><option value="confirmed">Confirmed (paid)</option>
+            <option value="completed">Completed</option><option value="cancelled">Cancelled</option>
+          </select>
+          <select id="a_payer"><option value="self">Payer: self</option><option value="panel">Payer: panel</option><option value="free">Payer: free</option></select>
+        </div>
+        <div class="table-wrap"><table id="tblAppointments"></table></div>
+      </section>
+
+      <!-- ===== VISITS (doctor: own, admin: all) ===== -->
+      <section id="visits" class="page">
+        <div class="page-head">
+          <h2>Visits</h2>
+        </div>
+        <input id="vs_search" class="search" placeholder="Search patient name...">
+        <div class="table-wrap"><table id="tblVisits"></table></div>
+      </section>
+
+      <!-- ===== PAYMENTS ===== -->
+      <section id="payments" class="page">
+        <div class="page-head">
+          <h2>Payments</h2>
+        </div>
+        <div class="box filter-bar">
+          <label>Date <input type="date" id="pay_date"></label>
+        </div>
+        <div class="table-wrap"><table id="tblPayments"></table></div>
+      </section>
+
+      <!-- ===== ADMIN: SCHEDULES ===== -->
+      <section id="schedules" class="page">
+        <div class="page-head">
+          <h2>Doctor Schedules</h2>
+        </div>
+        <form id="schedForm" class="box form-grid">
+          <select id="s_doctor" required></select>
+          <input id="s_date" type="date" required>
+          <select id="s_shift"><option>morning</option><option>evening</option></select>
+          <label>Start <input id="s_start" type="time" required></label>
+          <label>End <input id="s_end" type="time" required></label>
+          <input id="s_max" type="number" min="1" placeholder="Max patients" required>
+          <div class="form-actions">
+            <button type="submit">Add Schedule</button>
+          </div>
+        </form>
+        <div class="table-wrap"><table id="tblSchedules"></table></div>
+      </section>
+
+      <!-- ===== ADMIN: DOCTORS & DEPARTMENTS ===== -->
+      <section id="doctors" class="page">
+        <div class="page-head">
+          <h2>Departments</h2>
+        </div>
+        <form id="deptForm" class="box filter-bar">
+          <input id="d_name" placeholder="Department name" required>
+          <button type="submit">Add Department</button>
+        </form>
+        <div class="table-wrap"><table id="tblDepartments"></table></div>
+
+        <h3>Doctor Accounts</h3>
+        <form id="docForm" class="box form-grid">
+          <input id="doc_name" placeholder="Full name" required>
+          <input id="doc_qual" placeholder="Qualification">
+          <input id="doc_exp" type="number" min="0" placeholder="Experience (years)">
+          <input id="doc_fee" type="number" min="0" placeholder="Consultation fee" required>
+          <select id="doc_dept" required></select>
+          <input id="doc_user" placeholder="Username" required>
+          <input id="doc_pass" type="password" placeholder="Password (min 6)" required>
+          <div class="form-actions">
+            <button type="submit">Create Doctor</button>
+          </div>
+        </form>
+        <div class="table-wrap"><table id="tblDoctors"></table></div>
+      </section>
+
+      <!-- ===== ADMIN: STAFF ===== -->
+      <section id="staff" class="page">
+        <div class="page-head">
+          <h2>Staff Accounts</h2>
+        </div>
+        <form id="staffForm" class="box form-grid">
+          <input id="st_name" placeholder="Full name" required>
+          <select id="st_role"><option>receptionist</option><option>admin</option></select>
+          <select id="st_shift"><option>morning</option><option>evening</option></select>
+          <input id="st_user" placeholder="Username" required>
+          <input id="st_pass" type="password" placeholder="Password (min 6)" required>
+          <div class="form-actions">
+            <button type="submit">Create Staff</button>
+          </div>
+        </form>
+        <div class="table-wrap"><table id="tblStaff"></table></div>
+      </section>
+    </main>
+  </div>
+</div>
+
+<!-- 1) Supabase library  2) our connection  3) app logic -->
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="config.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
