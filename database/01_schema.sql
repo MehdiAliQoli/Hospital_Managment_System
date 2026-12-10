@@ -99,6 +99,24 @@ CREATE TABLE visit (
     edit_count         INT NOT NULL DEFAULT 0                -- edit log: how many times
 );
 
+-- Immutable legal audit log of every edit made to a visit
+CREATE TABLE visit_edit_history (
+    history_id        SERIAL PRIMARY KEY,
+    visit_id          INT NOT NULL REFERENCES visit(visit_id) ON DELETE CASCADE,
+    edited_by         INT NOT NULL REFERENCES doctor(doc_id),
+    edited_at         TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    old_visit_type    VARCHAR(10),
+    new_visit_type    VARCHAR(10),
+    old_diagnosis     TEXT,
+    new_diagnosis     TEXT,
+    old_prescription  TEXT,
+    new_prescription  TEXT,
+    old_report_notes  TEXT,
+    new_report_notes  TEXT,
+    old_follow_up_by  DATE,
+    new_follow_up_by  DATE
+);
+
 -- CHANGE: payment now belongs to the APPOINTMENT (paid at reception before
 -- seeing the doctor), not to the visit.
 CREATE TABLE payment (

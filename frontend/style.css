@@ -575,6 +575,42 @@ tr:hover td { background: #f8fafc; }
   margin: 10px 0;
 }
 
+.edit-history-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.edit-history-item {
+  background: #ffffff;
+  border: 1px solid #fde68a;
+  border-radius: 6px;
+  padding: 7px 9px;
+  font-size: 12.5px;
+  line-height: 1.45;
+}
+
+.edit-history-head {
+  color: #92400e;
+  margin-bottom: 3px;
+}
+
+.diff-old {
+  background: #fee2e2;
+  color: #991b1b;
+  padding: 1px 4px;
+  border-radius: 3px;
+  text-decoration: line-through;
+}
+
+.diff-new {
+  background: #dcfce7;
+  color: #166534;
+  padding: 1px 4px;
+  border-radius: 3px;
+}
+
 .modal-box form {
   display: flex;
   flex-direction: column;

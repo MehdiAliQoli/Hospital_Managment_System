@@ -22,6 +22,21 @@ DROP FUNCTION IF EXISTS sp_reverse_payment(INT, INT);
 -- TRIGGERS
 -- =====================================================================
 
+-- T0: real patients can never be deleted; only dummy patients (is_dummy = TRUE) can be deleted
+--     (cleans up any open/cancelled dummy slot reservations referencing this dummy patient)
+CREATE OR REPLACE FUNCTION trg_fn_patient_protect_real() RETURNS TRIGGER AS $$
+BEGIN
+    IF NOT OLD.is_dummy THEN
+        RAISE EXCEPTION 'Real patients cannot be deleted (only dummy patients can be deleted)';
+    END IF;
+    DELETE FROM appointment
+    WHERE mr_no = OLD.mr_no AND status IN ('booked', 'cancelled');
+    RETURN OLD;
+END; $$ LANGUAGE plpgsql;
+
+CREATE TRIGGER trg_patient_protect_real BEFORE DELETE ON patient
+FOR EACH ROW EXECUTE FUNCTION trg_fn_patient_protect_real();
+
 -- T1: only an active doctor can get a schedule
 --     (checked on insert / doctor change, so a session of an inactive doctor can still be cancelled)
 CREATE OR REPLACE FUNCTION trg_fn_schedule_doctor_active() RETURNS TRIGGER AS $$
@@ -179,11 +194,19 @@ CREATE TRIGGER trg_payment_guard BEFORE UPDATE ON payment
 FOR EACH ROW EXECUTE FUNCTION trg_fn_payment_guard();
 
 
--- T6: a visit only for a confirmed (paid) appointment
+-- T6: a visit only for a confirmed (paid) appointment, and never for a future session date
 CREATE OR REPLACE FUNCTION trg_fn_visit_check() RETURNS TRIGGER AS $$
+DECLARE v_status VARCHAR; v_date DATE;
 BEGIN
-    IF (SELECT status FROM appointment WHERE appointment_id = NEW.appt_id) <> 'confirmed' THEN
+    SELECT a.status, s.session_date INTO v_status, v_date
+    FROM appointment a JOIN schedule s ON s.schedule_id = a.schedule_id
+    WHERE a.appointment_id = NEW.appt_id;
+
+    IF v_status IS DISTINCT FROM 'confirmed' THEN
         RAISE EXCEPTION 'Visit allowed only after payment is confirmed';
+    END IF;
+    IF v_date > CURRENT_DATE THEN
+        RAISE EXCEPTION 'Cannot record a visit for a future appointment (%)', v_date;
     END IF;
     RETURN NEW;
 END; $$ LANGUAGE plpgsql;
@@ -203,7 +226,8 @@ CREATE TRIGGER trg_visit_complete_appt AFTER INSERT ON visit
 FOR EACH ROW EXECUTE FUNCTION trg_fn_visit_complete_appt();
 
 
--- T8: visit edit log - appointment/date can't change; stamps who/when; counts edits
+-- T8: visit edit log - appointment/date can't change; stamps who/when; counts edits;
+--     records old vs new values into visit_edit_history for legal auditability
 CREATE OR REPLACE FUNCTION trg_fn_visit_edit_log() RETURNS TRIGGER AS $$
 BEGIN
     IF NEW.appt_id <> OLD.appt_id OR NEW.visit_date <> OLD.visit_date THEN
@@ -212,8 +236,26 @@ BEGIN
     IF NEW.updated_by IS NULL THEN
         RAISE EXCEPTION 'updated_by (doctor) is required to edit a visit';
     END IF;
+
     NEW.updated_at := CURRENT_TIMESTAMP;
     NEW.edit_count := OLD.edit_count + 1;
+
+    INSERT INTO visit_edit_history (
+        visit_id, edited_by, edited_at,
+        old_visit_type, new_visit_type,
+        old_diagnosis, new_diagnosis,
+        old_prescription, new_prescription,
+        old_report_notes, new_report_notes,
+        old_follow_up_by, new_follow_up_by
+    ) VALUES (
+        OLD.visit_id, NEW.updated_by, NEW.updated_at,
+        OLD.visit_type, NEW.visit_type,
+        OLD.diagnosis, NEW.diagnosis,
+        OLD.prescription_text, NEW.prescription_text,
+        OLD.report_notes, NEW.report_notes,
+        OLD.follow_up_by, NEW.follow_up_by
+    );
+
     RETURN NEW;
 END; $$ LANGUAGE plpgsql;
 
@@ -674,3 +716,8 @@ JOIN department dp ON dp.dept_id = d.dept_id
 WHERE v.follow_up_by >= CURRENT_DATE
   AND NOT EXISTS (SELECT 1 FROM appointment x
                   WHERE x.followup_of_visit_id = v.visit_id AND x.status <> 'cancelled');
+
+CREATE OR REPLACE VIEW v_visit_edit_history AS
+SELECT h.*, d.full_name AS edited_by_name
+FROM visit_edit_history h
+JOIN doctor d ON d.doc_id = h.edited_by;

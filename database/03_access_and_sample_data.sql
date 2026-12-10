@@ -18,13 +18,15 @@ END $$;
 GRANT USAGE ON SCHEMA public TO anon;
 GRANT SELECT, INSERT, UPDATE, DELETE ON department, patient, schedule, appointment, visit, payment TO anon;
 GRANT SELECT ON v_appointment_details, v_schedule_availability, v_payment_details,
-                v_visit_details, v_doctors, v_staff, v_followup_due TO anon;
+                v_visit_details, v_doctors, v_staff, v_followup_due, v_visit_edit_history TO anon;
 GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO anon;
 GRANT EXECUTE ON ALL FUNCTIONS IN SCHEMA public TO anon;
 
--- The website can NOT read doctor/staff tables directly (password_hash is there).
--- Accounts are read through v_doctors / v_staff and created through sp_create_*.
-REVOKE ALL ON doctor, staff FROM anon;
+-- The website can NOT read doctor/staff tables directly (password_hash is there),
+-- nor modify visit_edit_history directly (immutable legal audit log).
+ALTER TABLE visit_edit_history ENABLE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS demo_all ON visit_edit_history;
+REVOKE ALL ON doctor, staff, visit_edit_history FROM anon;
 
 -- All our functions/triggers run as the owner (SECURITY DEFINER), so they can
 -- still read doctor fees, staff roles and passwords on the website's behalf.

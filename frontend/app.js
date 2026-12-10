@@ -169,14 +169,20 @@ async function loadMyAppts() {
     ["Age", (r) => r.is_dummy_slot ? "" : r.age],
     ["Status", (r) => badge(r.status) + (r.status === "booked" && !r.is_dummy_slot ? " <small>(waiting for payment)</small>" : "")],
     ["", (r) => r.status === "confirmed"
-        ? `<button class="small" onclick="openVisit(${r.appointment_id}, ${r.mr_no}, '${esc(r.patient_name)}', ${r.is_followup})">Open &amp; Add Visit</button>`
+        ? (r.session_date > today()
+            ? `<small class="hint">Future (${r.session_date})</small>`
+            : `<button class="small" onclick="openVisit(${r.appointment_id}, ${r.mr_no}, '${esc(r.patient_name)}', ${r.is_followup}, '${r.session_date}')">Open &amp; Add Visit</button>`)
         : r.status === "completed" ? `<button class="small secondary" onclick="viewVisitByAppt(${r.appointment_id})">View Visit</button>` : ""],
   ]);
 }
 $("da_date").addEventListener("change", () => { doctorAllDates = false; loadMyAppts(); });
 $("da_all").addEventListener("click", () => { doctorAllDates = true; loadMyAppts(); });
 
-async function openVisit(apptId, mrNo, name, isFollowup = false) {
+async function openVisit(apptId, mrNo, name, isFollowup = false, sessionDate = today()) {
+  if (sessionDate > today()) {
+    showMsg("Cannot record a visit for a future appointment (" + sessionDate + ").", true);
+    return;
+  }
   $("visitPanel").classList.remove("hidden");
   $("v_type").value = isFollowup ? "follow-up" : "new";     // follow-up appointment -> follow-up visit
   $("vp_title").textContent = `Visit for ${name} (MR ${mrNo}) - Appointment #${apptId}`;
@@ -225,8 +231,7 @@ async function loadPatients() {
     ["Follow-up", (r) => due.filter((f) => f.mr_no === r.mr_no).map((f) =>
         `<div class="followup-chip">${badge("followup")} ${esc(f.doctor_name)} – till <b>${f.follow_up_by}</b>
          <button class="small" onclick="bookFollowup(${r.mr_no}, '${esc(f.doctor_name)}')">Book free</button></div>`).join("")],
-    ["", (r) => `<button class="small" onclick='editPatient(${JSON.stringify(r).replace(/'/g, "&#39;")})'>Edit</button>` +
-        (user.role === "admin" ? `<button class="small danger" onclick="deletePatient(${r.mr_no})">Delete</button>` : "")],
+    ["", (r) => `<button class="small" onclick='editPatient(${JSON.stringify(r).replace(/'/g, "&#39;")})'>Edit</button>`],
   ]);
 }
 
@@ -259,12 +264,6 @@ function resetPatientForm() {
 }
 $("p_cancel").addEventListener("click", resetPatientForm);
 $("p_search").addEventListener("input", loadPatients);
-
-async function deletePatient(id) {
-  if (!confirm("Delete patient " + id + "? (only possible if they have no appointments)")) return;
-  if (await run(db.from("patient").delete().eq("mr_no", id), "Patient deleted")) loadPatients();   // DELETE
-}
-
 
 /* =====================================================================
    BOOK APPOINTMENT (receptionist + admin)
@@ -440,10 +439,9 @@ $("bookForm").addEventListener("submit", async (e) => {
     // the database decides if it is a free follow-up (trigger T2)
     const a = await run(db.from("v_appointment_details").select("is_followup").eq("appointment_id", id).single());
     showMsg(isDummy ? "Emergency slot #" + id + " reserved (DUMMY)."
-      : a && a.is_followup ? "FREE follow-up #" + id + " booked (Rs 0). Print the receipt and confirm."
-      : "Appointment #" + id + " booked. Print the receipt and confirm payment.");
+      : a && a.is_followup ? "FREE follow-up #" + id + " booked (Rs 0). Confirm in Appointments & Payment."
+      : "Appointment #" + id + " booked. Confirm payment in Appointments & Payment.");
     $("b_override").value = "";
-    if (!isDummy) printReceipt(id);
     await showFollowupInfo();
     await loadDoctorSessions();            // refresh slots left, keep the same doctor
   }
@@ -647,6 +645,27 @@ async function viewVisit(visitId) {
   // SELECT * FROM v_visit_details WHERE visit_id = ?
   const v = await run(db.from("v_visit_details").select("*").eq("visit_id", visitId).single());
   if (!v) return;
+  const hist = v.edit_count
+    ? (await run(db.from("v_visit_edit_history").select("*").eq("visit_id", visitId).order("edited_at", { ascending: false }))) || []
+    : [];
+  const fields = [
+    ["Visit type", "old_visit_type", "new_visit_type"],
+    ["Diagnosis", "old_diagnosis", "new_diagnosis"],
+    ["Prescription", "old_prescription", "new_prescription"],
+    ["Report notes", "old_report_notes", "new_report_notes"],
+    ["Follow up by", "old_follow_up_by", "new_follow_up_by"],
+  ];
+  const renderHistory = (rows) => rows.map((h) => {
+    const diffs = fields
+      .filter(([, o, n]) => (h[o] ?? "") !== (h[n] ?? ""))
+      .map(([label, o, n]) => `<div><b>${label}:</b> <span class="diff-old">${esc(h[o]) || "(empty)"}</span> → <span class="diff-new">${esc(h[n]) || "(empty)"}</span></div>`)
+      .join("");
+    return `<div class="edit-history-item">
+      <div class="edit-history-head">✏️ <b>${esc(h.edited_by_name)}</b> · ${new Date(h.edited_at).toLocaleString()}</div>
+      ${diffs || `<div class="hint">No field values changed</div>`}
+    </div>`;
+  }).join("");
+
   const canEdit = user.role === "doctor" && v.doc_id === user.user_id;
   openModal(`<h3>Visit #${v.visit_id}</h3>
     <div class="detail">
@@ -659,8 +678,10 @@ async function viewVisit(visitId) {
       <b>Report notes</b><div>${esc(v.report_notes) || "-"}</div>
       <b>Follow up by</b><div>${v.follow_up_by || "-"}</div>
     </div>
-    ${v.edit_count ? `<div class="edit-log">✏️ Updated by <b>${esc(v.updated_by_name)}</b> on
-       <b>${new Date(v.updated_at).toLocaleString()}</b> (edited ${v.edit_count} time${v.edit_count > 1 ? "s" : ""})</div>` : ""}
+    ${v.edit_count ? `<div class="edit-log">
+      <div>✏️ Edited <b>${v.edit_count}</b> time${v.edit_count > 1 ? "s" : ""} (last by <b>${esc(v.updated_by_name)}</b> on <b>${new Date(v.updated_at).toLocaleString()}</b>)</div>
+      <div class="edit-history-list">${renderHistory(hist)}</div>
+    </div>` : ""}
     ${canEdit ? `<button onclick='editVisit(${JSON.stringify(v).replace(/'/g, "&#39;")})'>Edit Visit</button>` : ""}`);
 }
 
