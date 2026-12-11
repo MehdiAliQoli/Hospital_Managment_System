@@ -22,15 +22,26 @@ DROP FUNCTION IF EXISTS sp_reverse_payment(INT, INT);
 -- TRIGGERS
 -- =====================================================================
 
--- T0: real patients can never be deleted; only dummy patients (is_dummy = TRUE) can be deleted
---     (cleans up any open/cancelled dummy slot reservations referencing this dummy patient)
+-- T0: only dummy patients can be deleted; remove their reservations, but
+--     preserve any patient with non-dummy, payment, or visit history.
 CREATE OR REPLACE FUNCTION trg_fn_patient_protect_real() RETURNS TRIGGER AS $$
 BEGIN
     IF NOT OLD.is_dummy THEN
         RAISE EXCEPTION 'Real patients cannot be deleted (only dummy patients can be deleted)';
     END IF;
-    DELETE FROM appointment
-    WHERE mr_no = OLD.mr_no AND status IN ('booked', 'cancelled');
+
+    IF EXISTS (
+        SELECT 1
+        FROM appointment a
+        LEFT JOIN payment p ON p.appt_id = a.appointment_id
+        LEFT JOIN visit v ON v.appt_id = a.appointment_id
+        WHERE a.mr_no = OLD.mr_no
+          AND (NOT a.is_dummy_slot OR p.payment_id IS NOT NULL OR v.visit_id IS NOT NULL)
+    ) THEN
+        RAISE EXCEPTION 'Dummy patient cannot be deleted because it has a non-dummy appointment, payment, or visit history';
+    END IF;
+
+    DELETE FROM appointment WHERE mr_no = OLD.mr_no;
     RETURN OLD;
 END; $$ LANGUAGE plpgsql;
 

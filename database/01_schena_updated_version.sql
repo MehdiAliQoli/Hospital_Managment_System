@@ -1,3 +1,4 @@
+
 -- =====================================================================
 -- 01_schema.sql  -  Hospital OPD System (v2: Doctor / Receptionist / Admin)
 -- Run first in Supabase SQL Editor.
@@ -12,7 +13,7 @@ CREATE TABLE department (
     dept_id    SERIAL PRIMARY KEY,
     dept_name  VARCHAR(100) NOT NULL UNIQUE
 );
-
+a
 CREATE TABLE patient (
     mr_no           SERIAL PRIMARY KEY,
     full_name       VARCHAR(100) NOT NULL,
@@ -61,6 +62,8 @@ CREATE TABLE schedule (
     start_time    TIME NOT NULL,
     end_time      TIME NOT NULL,
     max_patient   INT NOT NULL CHECK (max_patient > 0),
+    status        VARCHAR(10) NOT NULL DEFAULT 'active' CHECK (status IN ('active','cancelled')),
+    cancel_reason TEXT,                           -- e.g. 'Doctor emergency' (filled when cancelled)
     CHECK (end_time > start_time),
     UNIQUE (doc_id, session_date, shift)          -- one session per doctor per shift per day
 );
@@ -78,9 +81,11 @@ CREATE TABLE appointment (
     booking_type     VARCHAR(10) NOT NULL DEFAULT 'walk-in' CHECK (booking_type IN ('walk-in','phone','emergency')),
     is_dummy_slot    BOOLEAN NOT NULL DEFAULT FALSE,
     status           VARCHAR(10) NOT NULL DEFAULT 'booked'
-                     CHECK (status IN ('booked','confirmed','completed','cancelled')),
+                     CHECK (status IN ('booked','confirmed','completed','cancelled','on_hold')),
+                     -- on_hold = session was cancelled and no free session was found; waiting for reschedule
     override_reason      TEXT,
-    followup_of_visit_id INT REFERENCES visit(visit_id),          -- set automatically if free follow-up
+    followup_of_visit_id INT,
+    rescheduled_from     INT REFERENCES schedule(schedule_id),    -- original session if moved          -- FK to visit (added below); set automatically for a free follow-up
     created_at           TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     UNIQUE (schedule_id, slot_no)
 );
@@ -99,7 +104,27 @@ CREATE TABLE visit (
     edit_count         INT NOT NULL DEFAULT 0                -- edit log: how many times
 );
 
--- Immutable legal audit log of every edit made to a visit
+-- CHANGE: payment now belongs to the APPOINTMENT (paid at reception before
+-- seeing the doctor), not to the visit.
+CREATE TABLE payment (
+    payment_id   SERIAL PRIMARY KEY,
+    appt_id      INT NOT NULL UNIQUE REFERENCES appointment(appointment_id),
+    staff_id     INT NOT NULL REFERENCES staff(staff_id),          -- confirmed by
+    amount       NUMERIC(10,2) NOT NULL CHECK (amount >= 0),
+    payer_type   VARCHAR(10) NOT NULL DEFAULT 'self' CHECK (payer_type IN ('self','panel','free','followup')),
+    status       VARCHAR(10) NOT NULL DEFAULT 'paid' CHECK (status IN ('paid','reversed')),
+    paid_at      TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    reversed_by  INT REFERENCES staff(staff_id),
+    reversed_at  TIMESTAMP
+);
+
+-- appointment.followup_of_visit_id -> visit  (added here because VISIT is created after APPOINTMENT)
+-- = the earlier visit whose follow-up date makes this appointment free
+ALTER TABLE appointment
+    ADD CONSTRAINT fk_appointment_followup_visit
+    FOREIGN KEY (followup_of_visit_id) REFERENCES visit(visit_id);
+
+-- permanent audit log of every visit edit (old and new values)
 CREATE TABLE visit_edit_history (
     history_id        SERIAL PRIMARY KEY,
     visit_id          INT NOT NULL REFERENCES visit(visit_id) ON DELETE CASCADE,
@@ -115,18 +140,4 @@ CREATE TABLE visit_edit_history (
     new_report_notes  TEXT,
     old_follow_up_by  DATE,
     new_follow_up_by  DATE
-);
-
--- CHANGE: payment now belongs to the APPOINTMENT (paid at reception before
--- seeing the doctor), not to the visit.
-CREATE TABLE payment (
-    payment_id   SERIAL PRIMARY KEY,
-    appt_id      INT NOT NULL UNIQUE REFERENCES appointment(appointment_id),
-    staff_id     INT NOT NULL REFERENCES staff(staff_id),          -- confirmed by
-    amount       NUMERIC(10,2) NOT NULL CHECK (amount >= 0),
-    payer_type   VARCHAR(10) NOT NULL DEFAULT 'self' CHECK (payer_type IN ('self','panel','free')),
-    status       VARCHAR(10) NOT NULL DEFAULT 'paid' CHECK (status IN ('paid','reversed')),
-    paid_at      TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-    reversed_by  INT REFERENCES staff(staff_id),
-    reversed_at  TIMESTAMP
 );

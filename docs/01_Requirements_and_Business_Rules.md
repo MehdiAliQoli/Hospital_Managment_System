@@ -56,6 +56,7 @@ The system has **three interfaces**: Doctor, Receptionist (Staff), and Admin.
 16. A dummy slot cannot be paid for or visited. When an emergency patient arrives, staff **assign the real patient** to that slot, keeping the slot number. Its booking type becomes `emergency`, and it then follows the normal flow (receipt → payment → visit).
 17. An unused dummy slot can be **released** (cancelled), which frees the slot for normal bookings.
 18. The same dummy patient can reserve several slots in one session. If a session is already full, no dummy slot can be added.
+- **Deletion:** An Admin can delete a dummy patient and its dummy reservations. A dummy patient with a non-dummy appointment, payment, or visit history cannot be deleted.
 
 **Payment**
 19. After booking, a receipt is printed. The patient pays at reception **before seeing the doctor**.
@@ -78,7 +79,7 @@ The system has **three interfaces**: Doctor, Receptionist (Staff), and Admin.
 |---|---|
 | Receptionist | Register / search / edit patients (incl. dummy) · Reserve DUMMY slots · Assign emergency patient to a DUMMY slot · Book appointment · Print receipt · Confirm payment · Cancel appointment · View today's payments |
 | Doctor | View own appointments (by date / all) · Open a paid appointment · View the patient's past visits · Add visit · View a visit in a popup · Edit own visit (logged) |
-| Admin | Everything the receptionist can do · Dashboard · Create, activate and deactivate doctor and staff accounts · Add departments · Create and delete schedules · View all visits and payments · Delete patients |
+| Admin | Everything the receptionist can do · Dashboard · Create, activate and deactivate doctor and staff accounts · Add departments · Create and delete schedules · View all visits and payments · Delete dummy patients |
 
 ---
 

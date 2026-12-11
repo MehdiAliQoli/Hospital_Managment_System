@@ -231,7 +231,10 @@ async function loadPatients() {
     ["Follow-up", (r) => due.filter((f) => f.mr_no === r.mr_no).map((f) =>
         `<div class="followup-chip">${badge("followup")} ${esc(f.doctor_name)} – till <b>${f.follow_up_by}</b>
          <button class="small" onclick="bookFollowup(${r.mr_no}, '${esc(f.doctor_name)}')">Book free</button></div>`).join("")],
-    ["", (r) => `<button class="small" onclick='editPatient(${JSON.stringify(r).replace(/'/g, "&#39;")})'>Edit</button>`],
+    ["", (r) => `<button class="small" onclick='editPatient(${JSON.stringify(r).replace(/'/g, "&#39;")})'>Edit</button>` +
+        (user.role === "admin" && r.is_dummy
+          ? `<button class="small danger" onclick="deletePatient(${r.mr_no})">Delete</button>`
+          : "")],
   ]);
 }
 
@@ -264,6 +267,18 @@ function resetPatientForm() {
 }
 $("p_cancel").addEventListener("click", resetPatientForm);
 $("p_search").addEventListener("input", loadPatients);
+
+async function deletePatient(id) {
+  if (!confirm("Permanently delete dummy patient " + id + " and its dummy reservations? Patients with payment or visit history cannot be deleted.")) return;
+  const deleted = await run(db.from("patient").delete().eq("mr_no", id).eq("is_dummy", true).select("mr_no"));
+  if (deleted === null) return;
+  if (!deleted.length) {
+    showMsg("Dummy patient was not found or is no longer marked as dummy.", true);
+    return;
+  }
+  showMsg("Dummy patient deleted");
+  loadPatients();
+}
 
 /* =====================================================================
    BOOK APPOINTMENT (receptionist + admin)

@@ -7,14 +7,25 @@
 --   3. Visit edits log exact old vs new field changes in visit_edit_history
 -- =====================================================================
 
--- 1. Protect real patients from deletion (and clean up dummy slot reservations on dummy delete)
+-- 1. Protect real patients from deletion and safely remove dummy reservations
 CREATE OR REPLACE FUNCTION trg_fn_patient_protect_real() RETURNS TRIGGER AS $$
 BEGIN
     IF NOT OLD.is_dummy THEN
         RAISE EXCEPTION 'Real patients cannot be deleted (only dummy patients can be deleted)';
     END IF;
-    DELETE FROM appointment
-    WHERE mr_no = OLD.mr_no AND status IN ('booked', 'cancelled');
+
+    IF EXISTS (
+        SELECT 1
+        FROM appointment a
+        LEFT JOIN payment p ON p.appt_id = a.appointment_id
+        LEFT JOIN visit v ON v.appt_id = a.appointment_id
+        WHERE a.mr_no = OLD.mr_no
+          AND (NOT a.is_dummy_slot OR p.payment_id IS NOT NULL OR v.visit_id IS NOT NULL)
+    ) THEN
+        RAISE EXCEPTION 'Dummy patient cannot be deleted because it has a non-dummy appointment, payment, or visit history';
+    END IF;
+
+    DELETE FROM appointment WHERE mr_no = OLD.mr_no;
     RETURN OLD;
 END; $$ LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, extensions;
 
