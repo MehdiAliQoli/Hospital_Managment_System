@@ -1,11 +1,3 @@
-
--- =====================================================================
--- 01_schema.sql  -  Hospital OPD System (v2: Doctor / Receptionist / Admin)
--- Run first in Supabase SQL Editor.
--- =====================================================================
-
--- pgcrypto gives crypt() / gen_salt() to store passwords as hashes.
--- (Supabase already keeps extensions in the "extensions" schema.)
 CREATE SCHEMA IF NOT EXISTS extensions;
 CREATE EXTENSION IF NOT EXISTS pgcrypto WITH SCHEMA extensions;
 

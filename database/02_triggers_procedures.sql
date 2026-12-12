@@ -1,26 +1,9 @@
--- =====================================================================
--- 02_triggers_procedures.sql   (run after 01)
--- Stored procedures are written as FUNCTIONS (prefix sp_) because
--- Supabase's supabase.rpc() can only call functions.
--- =====================================================================
-
--- Clean up any older v1 function signatures so PostgreSQL has no ambiguous overloads
-DROP FUNCTION IF EXISTS sp_login(VARCHAR, TEXT);
-DROP FUNCTION IF EXISTS sp_validate_session(TEXT);
-DROP FUNCTION IF EXISTS sp_logout(TEXT);
-DROP FUNCTION IF EXISTS fn_require_admin(TEXT);
-DROP FUNCTION IF EXISTS sp_list_staff(TEXT);
-DROP FUNCTION IF EXISTS sp_add_staff(TEXT, VARCHAR, VARCHAR, VARCHAR, VARCHAR, TEXT);
-DROP FUNCTION IF EXISTS sp_delete_staff(TEXT, INT);
-DROP FUNCTION IF EXISTS sp_cancel_appointment(INT);
-DROP FUNCTION IF EXISTS sp_record_visit(INT, VARCHAR, TEXT, TEXT, TEXT, DATE);
-DROP FUNCTION IF EXISTS sp_collect_payment(INT, INT, VARCHAR);
-DROP FUNCTION IF EXISTS sp_reverse_payment(INT, INT);
 
 
--- =====================================================================
+
+
 -- TRIGGERS
--- =====================================================================
+
 
 -- T0: only dummy patients can be deleted; remove their reservations, but
 --     preserve any patient with non-dummy, payment, or visit history.
